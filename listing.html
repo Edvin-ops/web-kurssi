@@ -1,0 +1,41 @@
+<!Doctype html>
+<html lang ="fi">
+<head>
+    <meta charset ="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kuivasjärven Rantasaunat - Saunatarjonta</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <header>
+        <h1>Kuivasjärven Rantasaunat</h1>
+        <p>Rantasaunojen vuokraus Seinäjoki</p>
+    </header>
+    <nav> 
+        <ul>
+            <li><a href="index.html">Etusivu</a></li>
+            <li><a href="listing.html">Saunatarjonta</a></li>
+            <li><a href="about.html">Varaustilanne</a></li>
+            <li><a href="contact.html">Varauspyyntö</a></li>
+        </ul>
+    </nav>
+    <main>
+        <h2>saunatarjontamme</h2>
+        <p>Löydät meiltä kolmea erilaista saunaa jokaiseen tarpeeseen. Kaikki saunat sijaitsevat kuivasjärven rannalla</p>
+        
+        <div class="suodattimet" role="group" aria-label="Suodata saunoja koon mukaan">
+            <button type="button" data-filter="kaikki" aria-pressed="true" class="aktiivinen">Kaikki saunat</button>
+            <button type="button" data-filter="iso" aria-pressed="false">Isot ryhmät (yli 10 hlö)</button>
+            <button type="button" data-filter="keskikoko" aria-pressed="false">Keskikoko (max 10 hlö)</button>
+            <button type="button" data-filter="pieni" aria-pressed="false">Pieni (max 4 hlö)</button>
+        </div>
+        <p id="sauna-status" aria-live="polite">Ladataan saunoja...</p>
+
+        <div id="saunat-lista"></div>
+    </main> 
+    <footer> 
+        <p>© 2026 Kuivasjärven Rantasaunat – Ville Ylinen</p>
+    </footer>
+</body>
+</html>
