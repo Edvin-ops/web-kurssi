@@ -1,27 +1,81 @@
 document.addEventListener("DOMContentLoaded", () => {
+  const CUSTOMER_ID = 6;
+  const ITEMS_URL = "https://vectorsigma.org" + "/briefer/api/v1/items?customer=" + CUSTOMER_ID + "&lang=fi";
+  
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  // Apufunktio: hakee datan ja yrittää uudelleen 429-virheessä
+  async function fetchWithRetry(url, maxRetries = 3) {
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      const res = await fetch(url);
+
+      // Jos palvelin pyytää hidastamaan (429 Too Many Requests)
+      if (res.status === 429) {
+        if (attempt === maxRetries) {
+          throw new Error("Palvelin on ruuhkautunut (429). Yritä myöhemmin uudelleen.");
+        }
+        // Luetaan Retry-After-otsikko (sekunteina) tai käytetään varoaikaa (1s, 2s...)
+        const retryAfter = res.headers.get("Retry-After");
+        const waitSeconds = retryAfter ? Number(retryAfter) : attempt;
+        const waitMs = (isNaN(waitSeconds) ? attempt : waitSeconds) * 1000;
+
+        console.warn(`429-virhe, odotetaan ${waitMs} ms ennen yritystä ${attempt + 1}/${maxRetries}...`);
+        await sleep(waitMs);
+        continue; // Siirrytään seuraavaan yritykseen
+      }
+
+      if (!res.ok) {
+        throw new Error("Palvelinvirhe: " + res.status);
+      }
+
+      return await res.json();
+    }
+  }
+
+  const saunaLista = document.getElementById("saunat-lista");
   const filterButtons = document.querySelectorAll("[data-filter]");
-  const saunaCards = document.querySelectorAll(".sauna-kortti");
   const statusLine = document.getElementById("sauna-status");
 
-  if (filterButtons.length > 0 && saunaCards.length > 0) {
-    function updateSaunas(filter) {
-      let visibleCount = 0;
+  function getCategory(capacity) {
+    if (capacity > 10) return "iso";
+    if (capacity > 4) return "keskikoko";
+    return "pieni";
+  }
 
-      saunaCards.forEach((card) => {
-        const category = card.dataset.category;
-        if (filter === "kaikki" || category === filter) {
-          card.hidden = false;
-          visibleCount++;
-        } else {
-          card.hidden = true;
-        }
-      });
-
-      if (statusLine) {
-        statusLine.textContent = `Näytetään ${visibleCount} / ${saunaCards.length} saunaa`;
-      }
+  function getPriceText(evenings) {
+    if (!Array.isArray(evenings) || evenings.length === 0) {
+      return "Hinta sopimuksen mukaan";
     }
+    const prices = evenings.map((e) => e.price).filter((p) => typeof p === "number");
+    const minPrice = Math.min(...prices);
+    const maxPrice = Math.max(...prices);
 
+    if (minPrice === maxPrice) return `${minPrice} €/ilta`;
+    return `${minPrice}–${maxPrice} €/ilta`;
+  }
+
+  function updateSaunas(filter) {
+    const saunaCards = document.querySelectorAll(".sauna-kortti");
+    let visibleCount = 0;
+
+    saunaCards.forEach((card) => {
+      const category = card.dataset.category;
+      if (filter === "kaikki" || category === filter) {
+        card.hidden = false;
+        visibleCount++;
+      } else {
+        card.hidden = true;
+      }
+    });
+
+    if (statusLine && saunaCards.length > 0) {
+      statusLine.textContent = `Näytetään ${visibleCount} / ${saunaCards.length} saunaa`;
+    }
+  }
+
+  if (filterButtons.length > 0) {
     filterButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
         filterButtons.forEach((b) => {
@@ -34,9 +88,110 @@ document.addEventListener("DOMContentLoaded", () => {
         updateSaunas(btn.dataset.filter);
       });
     });
-
-    updateSaunas("kaikki");
   }
+
+    async function loadSaunas() {
+    if (!saunaLista) return;
+
+    statusLine.textContent = "Ladataan saunoja...";
+    saunaLista.innerHTML = "";
+
+    try {
+      let allItems = [];
+      let nextUrl = ITEMS_URL;
+
+      // Haetaan kaikki sivut niin kauan kuin "next"-linkki on olemassa
+      while (nextUrl) {
+        const data = await fetchWithRetry(nextUrl);
+        if (Array.isArray(data.items)) {
+          allItems.push(...data.items);
+        }
+        // Jos data.next on suhteellinen polku (alkaa "/"), lisätään palvelimen alkuosa
+        if (data.next && data.next.startsWith("/")) {
+          nextUrl = "https://vectorsigma.org" + data.next;
+        } else {
+          nextUrl = data.next || null;
+        }
+      }
+
+      if (allItems.length === 0) {
+        statusLine.textContent = "Ei saunoja saatavilla.";
+        return;
+      }
+
+      allItems.forEach((sauna) => {
+        const name = sauna.name || "Nimetön sauna";
+        const capacity = typeof sauna.capacity === "number" ? `Max ${sauna.capacity} henkeä` : "Ei ilmoitettu";
+        const priceText = getPriceText(sauna.evenings);
+        const category = getCategory(sauna.capacity || 0);
+
+        const card = document.createElement("div");
+        card.className = "sauna-kortti";
+        card.dataset.category = category;
+
+        card.innerHTML = `
+          <h3>${name}</h3>
+          <p><strong>Kapasiteetti:</strong> ${capacity}</p>
+          <p><strong>Hinnat:</strong> ${priceText}</p>
+        `;
+        saunaLista.appendChild(card);
+      });
+
+      updateSaunas("kaikki");
+    } catch (error) {
+      console.error("Virhe haettaessa saunoja:", error);
+      statusLine.textContent = "Saunojen lataaminen epäonnistui. Yritä päivittää sivu.";
+    }
+  }
+
+  loadSaunas();
+
+    // ASIAKKAAN TIEDOT
+  const CUSTOMER_URL = "https://vectorsigma.org" + "/briefer/api/v1/customer?customer=" + CUSTOMER_ID + "&lang=fi";
+  const asiakasTiedot = document.getElementById("asiakas-tiedot");
+  const asiakasStatus = document.getElementById("asiakas-status");
+
+  async function loadCustomer() {
+    if (!asiakasTiedot) return;
+
+    asiakasStatus.textContent = "Ladataan yrityksen tietoja...";
+    asiakasTiedot.innerHTML = "";
+
+    try {
+      const data = await fetchWithRetry(CUSTOMER_URL);
+
+
+      // ei tyhjä
+      if (!data || Object.keys(data).length === 0) {
+        asiakasStatus.textContent = "Yrityksen tietoja ei ole saatavilla.";
+        return;
+      }
+
+      // Piilotetaan latausteksti, kun data on saatu
+      asiakasStatus.textContent = "";
+
+      // Suojataan puuttuvat kentät 
+      const company = data.company || "Kuivasjärven Rantasaunat";
+      const type = data.type || "";
+      const address = data.address || "Osoite ei tiedossa";
+      const town = data.town || "";
+      const contact = data.contact || "Ei ilmoitettu";
+      const evening = data.evening || "Ei ilmoitettu";
+
+      asiakasTiedot.innerHTML = `
+        <p><strong>Yritys:</strong> ${company} ${type ? "(" + type + ")" : ""}</p>
+        <p><strong>Osoite:</strong> ${address}</p>
+        <p><strong>Saunailtojen aukioloaika:</strong> ${evening}</p>
+        <p><strong>Yhteyshenkilö:</strong> ${contact}</p>
+      `;
+    } catch (error) {
+      console.error("Virhe haettaessa asiakastietoja:", error);
+      asiakasStatus.textContent = "Yrityksen tietojen lataaminen epäonnistui.";
+    }
+  }
+
+  loadCustomer();
+
 
   const form = document.querySelector(".varauslomake");
 
