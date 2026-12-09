@@ -240,4 +240,99 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
+  const NEWS_URL ="https://vectorsigma.org/briefer/api/v1/news?customer=6&lang=fi" ;
+  const newsContainer= document.getElementById("News");
+  const newsStatus= document.getElementById("news-status");
+  const READ_NEWS_KEY = "Kuivasjärvi_luetut_uutiset";
+
+    // Muuttaa "2026-12-07" -> "7.12.2026"
+  function formatFinnishDate(isoDate) {
+    if (!isoDate || typeof isoDate !== "string") return "";
+    const parts = isoDate.split("-");
+    if (parts.length !== 3) return isoDate;
+    const year = parts[0];
+    const month = Number(parts[1]);
+    const day = Number(parts[2]);
+    return `${day}.${month}.${year}`;
+  }
+
+  function getReadNewsIds() {
+    try {
+      const saved =JSON.parse(localStorage.getItem(READ_NEWS_KEY));
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  }
+  
+  function markNewsAsRead(id) {
+    const readIds = getReadNewsIds();
+    if (!readIds.includes(id)) {
+      readIds.push(id);
+      localStorage.setItem(READ_NEWS_KEY, JSON.stringify(readIds));
+    }
+  }
+  async function loadNews() {
+    if (!newsContainer) return;
+
+    if (newsStatus) newsStatus.textContent = "Ladataan uutisia...";
+
+    try {
+      const data = await fetchWithRetry(NEWS_URL);
+      const items = Array.isArray(data.items) ? data.items.slice(0, 3) : [];
+
+      if (items.length === 0) {
+        if (newsStatus) newsStatus.textContent = "Ei tuoreita uutisia.";
+        return;
+      }
+
+      if (newsStatus) newsStatus.textContent = "";
+      newsContainer.innerHTML = "";
+      const readIds = getReadNewsIds();
+
+      items.forEach((item) => {
+        const article = document.createElement("article");
+        article.className = "uutis-kortti";
+        article.dataset.id = item.id;
+
+        const isRead = readIds.includes(item.id);
+        if (isRead) {
+          article.dataset.read = "true";
+        }
+
+        const dateEl = document.createElement("p");
+        dateEl.className = "uutis-pvm";
+        dateEl.textContent = formatFinnishDate(item.date);
+
+        const titleEl = document.createElement("h3");
+        titleEl.textContent = item.title || ""; // Säilyttää &-merkit tarkasti
+
+        const textEl = document.createElement("p");
+        textEl.textContent = item.text || ""; // Säilyttää &-merkit tarkasti
+
+        const readBtn = document.createElement("button");
+        readBtn.type = "button";
+        readBtn.textContent = isRead ? "Luettu" : "Merkitse luetuksi";
+        readBtn.disabled = isRead;
+
+        readBtn.addEventListener("click", () => {
+          markNewsAsRead(item.id);
+          article.dataset.read = "true";
+          readBtn.textContent = "Luettu";
+          readBtn.disabled = true;
+        });
+
+        article.append(dateEl, titleEl, textEl, readBtn);
+        newsContainer.appendChild(article);
+      });
+    } catch (error) {
+      console.error("Virhe haettaessa uutisia:", error);
+      if (newsStatus) {
+        newsStatus.textContent = "Uutisten lataaminen epäonnistui.";
+      }
+    }
+  }
+
+
+
 });
