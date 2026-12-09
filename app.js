@@ -241,7 +241,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
   const NEWS_URL ="https://vectorsigma.org/briefer/api/v1/news?customer=6&lang=fi" ;
-  const newsContainer= document.getElementById("News");
+  const newsContainer= document.getElementById("news");
   const newsStatus= document.getElementById("news-status");
   const READ_NEWS_KEY = "Kuivasjärvi_luetut_uutiset";
 
@@ -333,6 +333,5 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-
-
+  loadNews();
 });
