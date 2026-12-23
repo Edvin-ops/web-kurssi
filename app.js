@@ -129,11 +129,20 @@ document.addEventListener("DOMContentLoaded", () => {
         card.className = "sauna-kortti";
         card.dataset.category = category;
 
-        card.innerHTML = `
-          <h3>${name}</h3>
-          <p><strong>Kapasiteetti:</strong> ${capacity}</p>
-          <p><strong>Hinnat:</strong> ${priceText}</p>
-        `;
+        const h3 = document.createElement("h3");
+        h3.textContent = name;
+
+        const pCap = document.createElement("p");
+        const strongCap = document.createElement("strong");
+        strongCap.textContent = "Kapasiteetti: ";
+        pCap.append(strongCap, capacity);
+
+        const pPrice = document.createElement("p");
+        const strongPrice = document.createElement("strong");
+        strongPrice.textContent = "Hinnat: ";
+        pPrice.append(strongPrice, priceText);
+
+        card.append(h3, pCap, pPrice);
         saunaLista.appendChild(card);
       });
 
@@ -178,12 +187,20 @@ document.addEventListener("DOMContentLoaded", () => {
       const contact = data.contact || "Ei ilmoitettu";
       const evening = data.evening || "Ei ilmoitettu";
 
-      asiakasTiedot.innerHTML = `
-        <p><strong>Yritys:</strong> ${company} ${type ? "(" + type + ")" : ""}</p>
-        <p><strong>Osoite:</strong> ${address}</p>
-        <p><strong>Saunailtojen aukioloaika:</strong> ${evening}</p>
-        <p><strong>Yhteyshenkilö:</strong> ${contact}</p>
-      `;
+      const rows = [
+        { label: "Yritys: ", value: `${company} ${type ? "(" + type + ")" : ""}` },
+        { label: "Osoite: ", value: address },
+        { label: "Saunailtojen aukioloaika: ", value: evening },
+        { label: "Yhteyshenkilö: ", value: contact }
+      ];
+
+      rows.forEach((row) => {
+        const p = document.createElement("p");
+        const strong = document.createElement("strong");
+        strong.textContent = row.label;
+        p.append(strong, row.value);
+        asiakasTiedot.appendChild(p);
+      });
     } catch (error) {
       console.error("Virhe haettaessa asiakastietoja:", error);
       asiakasStatus.textContent = "Yrityksen tietojen lataaminen epäonnistui.";
@@ -195,12 +212,30 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const form = document.querySelector(".varauslomake");
 
-  if (form) {
+if (form) {
+    // Estää selaimen oman ponnahduskuplan, jotta oma JS-validointi toimii
+    form.setAttribute("novalidate", "");
+
     const successBox = document.getElementById("onnistui");
     const savedBox = document.getElementById("tallennettu-varaus");
     const fields = form.querySelectorAll("select, input");
 
-    if (successBox) successBox.hidden = true;
+    if (successBox) {
+      successBox.hidden = true;
+      successBox.setAttribute("role", "status");
+      successBox.setAttribute("aria-live", "polite");
+    }
+
+    // Yhdistetään jokainen kenttä sen virhe-elementtiin (aria-describedby)
+    fields.forEach((field, index) => {
+      const errorSpan = field.nextElementSibling;
+      if (errorSpan) {
+        if (!errorSpan.id) {
+          errorSpan.id = `${field.id || "kentta-" + index}-virhe`;
+        }
+        field.setAttribute("aria-describedby", errorSpan.id);
+      }
+    });
 
     const saved = JSON.parse(localStorage.getItem("kuivasjarvi_varaus"));
     if (saved && savedBox) {
@@ -211,16 +246,29 @@ document.addEventListener("DOMContentLoaded", () => {
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       let isValid = true;
+      let firstInvalidField = null;
+
+      if (successBox) successBox.hidden = true;
 
       fields.forEach((field) => {
         const errorSpan = field.nextElementSibling;
         if (!field.checkValidity()) {
-          errorSpan.textContent = "Täytä tämä kenttä oikein.";
+          field.setAttribute("aria-invalid", "true");
+          if (errorSpan) errorSpan.textContent = "Täytä tämä kenttä oikein.";
           isValid = false;
+          if (!firstInvalidField) {
+            firstInvalidField = field;
+          }
         } else {
-          errorSpan.textContent = "";
+          field.removeAttribute("aria-invalid");
+          if (errorSpan) errorSpan.textContent = "";
         }
       });
+
+      if (!isValid && firstInvalidField) {
+        firstInvalidField.focus();
+        return;
+      }
 
       if (isValid) {
         const data = {
@@ -235,7 +283,10 @@ document.addEventListener("DOMContentLoaded", () => {
           savedBox.hidden = false;
           savedBox.textContent = `Viimeisin tallennettu varaus: ${data.sauna} (${data.paiva}) – ${data.nimi}, ${data.puhelin}`;
         }
-        if (successBox) successBox.hidden = false;
+        if (successBox) {
+          successBox.hidden = false;
+          successBox.textContent = `Varaus tallennettu: ${data.sauna} (${data.paiva}), ${data.nimi}.`;
+        }
         form.reset();
       }
     });

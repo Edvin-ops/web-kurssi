@@ -4,6 +4,13 @@
   --tausta: #f7f3e8;       
   --korostus: #c8902e;     
 }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --teksti: #f2efe9;
+    --tausta: #16241c;
+    --korostus: #e0a94f;
+   }
+}
 
 body {
   background-color: var(--tausta);
@@ -35,7 +42,8 @@ nav ul {
   list-style-type: none; 
   padding: 0;
   margin: 0 0 30px 0;
-  display: flex;        
+  display: flex;    
+  flex-wrap: wrap;    
   gap: 15px;           
 }
 
@@ -66,7 +74,8 @@ footer {
   font-size: 0.9rem;
   border-top: 1px solid #ccc;
   padding-top: 10px;
-  color: #555;
+  color: var(--teksti);
+  opacity: 0.85;
 }
 
 .sauna-kortti {
@@ -81,8 +90,21 @@ footer {
   margin-top: 0;
   color: var(--teksti);
 }
+.uutis-kortti {
+  background-color: rgba(31, 61, 43, 0.05);
+  border-left: 4px solid var(--korostus);   
+  padding: 15px;
+  margin-bottom: 20px;
+  border-radius: 4px;
+}
+
+.uutis-kortti[data-read="true"] {
+  opacity: 0.6;
+}
 
 .varauskalenteri {
+  display: block;
+  overflow-x: auto;
   width: 100%;
   border-collapse: collapse; 
   margin-top: 20px;
@@ -106,7 +128,7 @@ footer {
 
 .tila-varattu {
   background-color: #e0e0e0; 
-  color: #777;
+  color: #333333;
   text-decoration: line-through; 
 }
 
@@ -133,14 +155,15 @@ footer {
 .lomake-ryhma input, .lomake-ryhma select {
   padding: 10px;
   border: 1px solid var(--teksti);
-  background-color: #fff;
+  background-color: var(--tausta);
+  color: var(--teksti);
   border-radius: 4px;
   font-size: 1rem;
 }
 
 .laheta-nappi {
   background-color: var(--korostus);
-  color: #fff;
+  color: #111111;
   border: none;
   padding: 12px 20px;
   font-size: 1rem;
@@ -155,8 +178,7 @@ footer {
 }
 
 .onnistumis-viesti {
-  display: none;
-  background-color: #f0f7f4;
+  background-color: var(--tausta);
   border: 2px solid var(--teksti);
   padding: 20px;
   border-radius: 4px;
@@ -186,7 +208,7 @@ button.aktiivinen {
 }
 
 #tallennettu-varaus {
-  background: #ffffff;
+  background: var(--tausta);
   padding: 0.8rem 1rem;
   border-left: 4px solid #c8902e;
   margin: 1rem 0;
@@ -197,5 +219,13 @@ button.aktiivinen {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .sauna-kortti,
+  .uutis-kortti,
+  .varauslomake,
+  #tallennettu-varaus {
+    background-color: rgba(255, 255, 255, 0.08);
   }
 }
